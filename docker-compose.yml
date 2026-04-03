@@ -1,0 +1,47 @@
+services:
+  sql-server:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: todo-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourPassword123!"   # 可以先用这个，后面再改复杂一点
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    networks:
+      - todo-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P YourPassword123! -Q 'SELECT 1;' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  todo-app:
+    build:
+      context: .
+      dockerfile: Dockerfile   # 确保你项目根目录有一个 Dockerfile（可以暂时不跑它）
+    container_name: todo-next-app
+    environment:
+      DB_HOST: "sql-server"
+      DB_PORT: "1433"
+      DB_USER: "sa"
+      DB_PASSWORD: "YourPassword123!"
+      DB_NAME: "TodoDb"
+      NODE_ENV: "production"
+    ports:
+      - "3000:3000"
+    depends_on:
+      sql-server:
+        condition: service_healthy
+    networks:
+      - todo-net
+
+volumes:
+  sql-data:
+
+networks:
+  todo-net:
+    driver: bridge
